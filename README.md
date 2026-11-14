@@ -13,28 +13,119 @@ There are two parts, and you need both:
 
 Claude Code talks to the bridge over MCP. Nothing is sent anywhere by Fox Bridge itself; page content goes to Claude Code on the same machine, which sends it to the model like any other tool result.
 
-Works on Windows, Linux and macOS. Needs Firefox 140 or newer, Node 18 or newer, and Claude Code.
+Runs on Windows, macOS and Linux. Needs Firefox 140 or newer, Node.js 18 or newer, and Claude Code.
 
 ## Install
 
-1. **Install the extension.** Download the signed `.xpi` from the [Releases page](https://github.com/DeleteThree/fox-bridge/releases) and open it in Firefox. A setup guide opens and shows a live checklist of what is still missing.
-2. **Download the bridge.** Download the source (the same Release) and unzip it somewhere permanent, for example `C:\Tools\fox-bridge` or `~/fox-bridge`.
-3. **Get your pairing token.**
+The steps are the same on every system; only the paths and a few commands differ. Pick your system in each step.
 
-   ```
-   node C:\Tools\fox-bridge\bridge\server.js --setup
-   ```
+Tested on Windows and Linux. macOS uses the same code paths as Linux but has not been tested yet; reports are welcome.
 
-   This prints a token and the exact command for the next step.
-4. **Register the bridge with Claude Code.** Run the command step 3 printed. It looks like this:
+### 1. Install Node.js and Claude Code
 
-   ```
-   claude mcp add --scope user firefox -- node "C:\Tools\fox-bridge\bridge\server.js"
-   ```
-5. **Pair.** Paste the token into the setup guide (or the toolbar popup under **Pairing**) and save.
-6. **Use it.** Start Claude Code and ask for something like "open example.com in Firefox and tell me what's on the page".
+You need Node.js 18 or newer and Claude Code. Check both in a terminal:
+
+```
+node --version
+claude --version
+```
+
+If `node` is missing:
+
+| System | Install Node.js |
+| --- | --- |
+| Windows | `winget install OpenJS.NodeJS.LTS` in PowerShell, or the installer from <https://nodejs.org/> |
+| macOS | `brew install node` if you use Homebrew, or the installer from <https://nodejs.org/> |
+| Linux | Your package manager, for example `sudo apt install nodejs` or `sudo dnf install nodejs`. If that gives a version below 18, use the instructions at <https://nodejs.org/en/download> |
+
+Open a new terminal afterwards so `node` is found.
+
+### 2. Install the extension
+
+Download `fox-bridge-<version>.xpi` from the [Releases page](https://github.com/DeleteThree/fox-bridge/releases) and open it in Firefox 140 or newer (drag it onto a Firefox window, or use File > Open File). Click **Add**. A setup guide opens and shows a live checklist of what is still missing.
+
+This is the same on every system, including Firefox installed from Snap or Flatpak on Linux: the extension reaches the bridge over a local network connection, which those sandboxes allow. Snap and Flatpak have not been tested yet.
+
+### 3. Download the bridge
+
+Put it somewhere permanent, because Claude Code will start it from that path.
+
+**Windows (PowerShell)**
+
+```powershell
+git clone https://github.com/DeleteThree/fox-bridge.git C:\Tools\fox-bridge
+```
+
+**macOS and Linux**
+
+```bash
+git clone https://github.com/DeleteThree/fox-bridge.git ~/fox-bridge
+```
+
+No git? Download "Source code (zip)" from the [Releases page](https://github.com/DeleteThree/fox-bridge/releases) and unzip it to the same place. The folder must contain `bridge/server.js`.
+
+### 4. Get your pairing token
+
+**Windows (PowerShell)**
+
+```powershell
+node C:\Tools\fox-bridge\bridge\server.js --setup
+```
+
+**macOS and Linux**
+
+```bash
+node ~/fox-bridge/bridge/server.js --setup
+```
+
+This prints a token and the exact command for step 5, with the full path already filled in. The token is created on your computer and saved in your user folder:
+
+| System | Settings file |
+| --- | --- |
+| Windows | `C:\Users\<you>\.fox-bridge\config.json` |
+| macOS | `/Users/<you>/.fox-bridge/config.json` |
+| Linux | `/home/<you>/.fox-bridge/config.json` |
+
+### 5. Register the bridge with Claude Code
+
+Run the command that step 4 printed. It looks like this:
+
+**Windows (PowerShell)**
+
+```powershell
+claude mcp add --scope user firefox -- node "C:\Tools\fox-bridge\bridge\server.js"
+```
+
+**macOS**
+
+```bash
+claude mcp add --scope user firefox -- node "/Users/<you>/fox-bridge/bridge/server.js"
+```
+
+**Linux**
+
+```bash
+claude mcp add --scope user firefox -- node "/home/<you>/fox-bridge/bridge/server.js"
+```
+
+Use the full path, as printed, and not `~`. Check it worked with `claude mcp list`, which should show `firefox`.
+
+### 6. Pair
+
+Paste the token into the setup guide in Firefox (or the toolbar popup under **Pairing**) and click Save.
+
+### 7. Use it
+
+Start Claude Code and ask for something like "open example.com in Firefox and tell me what's on the page". The bridge runs only while Claude Code is open.
 
 If something is not set up, the toolbar popup says which part: bridge not found, bridge not running, token rejected, or another program on the port.
+
+### Updating
+
+- Bridge: `git pull` in the bridge folder (or unzip the new source over it), then restart Claude Code.
+- Extension: install the new `.xpi` from the Releases page. Your pairing is kept.
+
+The popup tells you when the two versions do not match.
 
 ## What Claude can touch
 
@@ -85,5 +176,6 @@ For a quick try without signing, open `about:debugging#/runtime/this-firefox`, c
 
 - **"Bridge is not running".** The bridge only runs while Claude Code is running. Check that `claude mcp list` shows `firefox`.
 - **"The bridge rejected the token".** Run `--setup` again and paste the token it prints.
-- **"Another program is using port 38917".** Change `port` in `~/.fox-bridge/config.json` (on Windows `C:\Users\you\.fox-bridge\config.json`) and in the popup, then restart Claude Code.
+- **"Another program is using port 38917".** Change `port` in the settings file (see the table in step 4) and in the popup under **Pairing**, then restart Claude Code.
+- **`node` or `claude` is "not recognized" or "command not found".** Open a new terminal after installing. On Windows, sign out and in again if it still fails.
 - **Several Claude Code sessions at once** work: later sessions pass their requests through the first.
