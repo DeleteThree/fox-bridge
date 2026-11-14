@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fox Bridge setup</title>
+  <link rel="icon" href="icons/icon.svg">
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body class="page">
+  <main>
+    <h1>Set up Fox Bridge</h1>
+    <p class="lead">Fox Bridge lets Claude Code on this computer read and operate the Firefox tabs you choose. The extension is one half. The other half is a small helper program, the bridge, that Claude Code starts. This page checks both and tells you what is missing.</p>
+
+    <section class="card">
+      <h2 id="headline">Checking…</h2>
+      <ul id="checklist" class="checklist"></ul>
+      <p id="notice" class="notice" hidden></p>
+      <p id="ready" class="ok-note" hidden>Everything is set. Ask Claude Code something like “open example.com in Firefox and tell me what is on the page”.</p>
+    </section>
+
+    <h2>Steps</h2>
+    <ol class="steps">
+      <li>
+        <h3>Install the two things the bridge needs</h3>
+        <p><a href="https://nodejs.org/" target="_blank" rel="noopener">Node.js</a> version 18 or newer, and Claude Code. In a terminal, <code>node --version</code> and <code>claude --version</code> should both print a version.</p>
+      </li>
+      <li>
+        <h3>Download the bridge</h3>
+        <p id="downloadKnown" hidden>Download Fox Bridge from <a id="homepage" target="_blank" rel="noopener"></a> and unzip it somewhere permanent, for example <code>C:\Tools\fox-bridge</code> or <code>~/fox-bridge</code>.</p>
+        <p id="downloadUnknown">Download Fox Bridge from the place you got this extension and unzip it somewhere permanent, for example <code>C:\Tools\fox-bridge</code> or <code>~/fox-bridge</code>.</p>
+        <p class="hint">The bridge is a single file, <code>bridge/server.js</code>, with no other packages to install. You can read all of it.</p>
+      </li>
+      <li>
+        <h3>Get your pairing token</h3>
+        <p>In a terminal, run this with the path where you unzipped it:</p>
+        <pre>node C:\Tools\fox-bridge\bridge\server.js --setup</pre>
+        <p>It prints a token and the exact command for the next step. The token is created on your computer and stays there.</p>
+      </li>
+      <li>
+        <h3>Tell Claude Code about the bridge</h3>
+        <p>Run the command that the previous step printed. It looks like this:</p>
+        <pre>claude mcp add --scope user firefox -- node "C:\Tools\fox-bridge\bridge\server.js"</pre>
+      </li>
+      <li>
+        <h3>Paste the token here</h3>
+        <div class="pair">
+          <label for="token">Token</label>
+          <input id="token" type="password" autocomplete="off" spellcheck="false">
+          <label for="port">Port</label>
+          <input id="port" type="number" min="1024" max="65535">
+          <button id="save" class="primary" type="button">Save</button>
+          <span id="saved" class="hint"></span>
+        </div>
+        <p class="hint">Leave the port alone unless the checklist says another program is using it.</p>
+      </li>
+      <li>
+        <h3>Start Claude Code</h3>
+        <p>The bridge runs only while Claude Code is open, so the first line of the checklist turns green when a Claude Code session starts.</p>
+      </li>
+    </ol>
+
+    <h2>What Claude can and cannot touch</h2>
+    <ul class="plain">
+      <li>Only tabs Claude opened itself and tabs you share from the toolbar popup. Shared tabs show an ON badge. Other tabs are never listed or read.</li>
+      <li>Only web pages (http and https).</li>
+      <li>The Pause switch in the popup refuses every request.</li>
+      <li>Shared tabs use your logins. Do not share banking or admin pages unless you mean to, and remember that a page can contain text written to mislead an AI.</li>
+    </ul>
+  </main>
+
+  <script src="ui.js"></script>
+  <script src="setup.js"></script>
+</body>
+</html>

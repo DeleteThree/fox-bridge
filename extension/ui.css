@@ -1,0 +1,73 @@
+:root {
+  --bg: #ffffff; --fg: #1c1f26; --muted: #5d6472; --line: #dfe2e8;
+  --accent: #d9480f; --accent-fg: #ffffff; --field: #f5f6f8; --ok: #2b8a3e; --off: #adb5bd;
+  --bad: #c92a2a; --notice-bg: #fff4e6;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #23252b; --fg: #eceef2; --muted: #a3a9b6; --line: #3a3d46; --field: #2e3038; --off: #5c6170;
+    --ok: #51cf66; --bad: #ff8787; --notice-bg: #3b2f22; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.45 system-ui, sans-serif; }
+h1 { font-size: 15px; margin: 0; }
+h2 { font-size: 12px; margin: 0 0 4px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+p { margin: 0; }
+a { color: var(--accent); }
+.hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+button { font: inherit; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--field); color: var(--fg); cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
+button.primary.active { background: var(--field); color: var(--fg); border-color: var(--line); }
+button:disabled { opacity: .5; cursor: default; }
+input[type=password], input[type=number] { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--field); color: var(--fg); font: inherit; }
+code, pre { background: var(--field); border-radius: 4px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+code { padding: 1px 4px; }
+pre { padding: 8px 10px; margin: 6px 0; overflow-x: auto; border: 1px solid var(--line); }
+ul { list-style: none; margin: 0; padding: 0; }
+
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--off); flex: none; }
+.dot.on { background: var(--ok); }
+.dot.paused { background: var(--accent); }
+
+.checklist .step { display: flex; gap: 8px; padding: 4px 0; align-items: flex-start; }
+.checklist .mark { flex: none; width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #fff; background: var(--off); margin-top: 1px; }
+.checklist .ok .mark { background: var(--ok); }
+.checklist .bad .mark { background: var(--bad); }
+.checklist .hint { margin-top: 2px; }
+.notice { background: var(--notice-bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 8px 0; font-size: 12px; }
+
+/* toolbar popup */
+body.popup { padding: 14px; width: 320px; }
+.popup header { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+.popup #status { color: var(--muted); }
+.popup section { padding: 10px 0; border-top: 1px solid var(--line); }
+.popup #guide { margin-top: 8px; width: 100%; }
+.popup button.primary { width: 100%; }
+.popup .tabs li { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
+.popup .tabs li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.popup .tabs li button { padding: 2px 8px; font-size: 12px; }
+.row { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.popup details { border-top: 1px solid var(--line); padding-top: 10px; }
+.popup summary { cursor: pointer; font-weight: 600; }
+.popup details label { display: block; margin: 8px 0 3px; color: var(--muted); font-size: 12px; }
+.popup details button { margin-top: 10px; }
+
+/* setup guide page */
+body.page { font-size: 15px; line-height: 1.55; }
+.page main { max-width: 680px; margin: 0 auto; padding: 32px 20px 64px; }
+.page h1 { font-size: 26px; margin-bottom: 8px; }
+.page h2 { font-size: 13px; margin: 28px 0 8px; }
+.page h3 { font-size: 16px; margin: 0 0 4px; }
+.page .lead { color: var(--muted); }
+.page .card { border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-top: 20px; }
+.page .card h2 { margin: 0 0 8px; font-size: 17px; text-transform: none; letter-spacing: 0; color: var(--fg); }
+.page .hint, .page .notice { font-size: 13px; }
+.page .ok-note { margin-top: 10px; color: var(--ok); font-weight: 600; }
+.page ol.steps { margin: 0; padding-left: 22px; }
+.page ol.steps > li { margin-bottom: 18px; padding-left: 4px; }
+.page ol.steps > li::marker { font-weight: 700; color: var(--accent); }
+.page .pair { display: grid; grid-template-columns: 60px 1fr; gap: 8px 10px; align-items: center; max-width: 460px; margin-top: 6px; }
+.page .pair label { color: var(--muted); font-size: 13px; }
+.page .pair button { grid-column: 2; justify-self: start; }
+.page .pair .hint { grid-column: 2; margin: 0; }
+.page ul.plain { list-style: disc; padding-left: 22px; }
+.page ul.plain li { margin-bottom: 6px; }

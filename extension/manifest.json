@@ -1,0 +1,38 @@
+{
+  "manifest_version": 2,
+  "name": "Fox Bridge for Claude Code",
+  "short_name": "Fox Bridge",
+  "version": "0.2.0",
+  "homepage_url": "https://github.com/DeleteThree/fox-bridge",
+  "description": "Unofficial. Lets Claude Code on this computer read and operate the Firefox tabs you choose to share, through a local bridge.",
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  },
+  "permissions": [
+    "tabs",
+    "storage",
+    "<all_urls>"
+  ],
+  "background": {
+    "scripts": ["background.js"],
+    "persistent": true
+  },
+  "browser_action": {
+    "default_icon": "icons/icon.svg",
+    "default_title": "Fox Bridge",
+    "default_popup": "popup.html"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "fox-bridge@local.bridge",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["websiteContent", "browsingActivity"]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  }
+}

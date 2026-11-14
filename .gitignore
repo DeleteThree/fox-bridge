@@ -1,0 +1,9 @@
+# signed builds, local backups and credentials never belong in the repository
+signed/
+web-ext-artifacts/
+backup-*/
+amo-keys.txt
+*.xpi
+*.zip
+.amo-upload-uuid
+node_modules/

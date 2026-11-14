@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fox Bridge</title>
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body class="popup">
+  <header>
+    <span id="dot" class="dot"></span>
+    <div>
+      <h1>Fox Bridge</h1>
+      <p id="status">Checking…</p>
+    </div>
+  </header>
+
+  <section id="problems" hidden>
+    <ul id="checklist" class="checklist"></ul>
+    <button id="guide" type="button">Open the setup guide</button>
+  </section>
+  <p id="notice" class="notice" hidden></p>
+
+  <section>
+    <button id="shareBtn" class="primary" type="button">Share this tab with Claude</button>
+    <p class="hint">Claude can only see and operate tabs it opened itself or tabs you share here. Shared tabs show an ON badge.</p>
+  </section>
+
+  <section>
+    <h2>Shared tabs</h2>
+    <ul id="tabs" class="tabs"></ul>
+    <p id="noTabs" class="hint">None.</p>
+  </section>
+
+  <section>
+    <label class="row">
+      <input id="paused" type="checkbox">
+      <span>Pause: refuse everything Claude asks</span>
+    </label>
+  </section>
+
+  <details id="setup">
+    <summary>Pairing</summary>
+    <p class="hint">Run <code>node server.js --setup</code> in the bridge folder and paste the token it prints.</p>
+    <label for="token">Token</label>
+    <input id="token" type="password" autocomplete="off" spellcheck="false">
+    <label for="port">Port</label>
+    <input id="port" type="number" min="1024" max="65535">
+    <button id="save" type="button">Save</button>
+    <span id="saved" class="hint"></span>
+    <p class="hint"><a id="guideLink" href="#">Setup guide</a></p>
+  </details>
+
+  <script src="ui.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
