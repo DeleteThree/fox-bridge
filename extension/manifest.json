@@ -15,7 +15,9 @@
     "<all_urls>"
   ],
   "background": {
-    "scripts": ["background.js"],
+    "scripts": [
+      "background.js"
+    ],
     "persistent": true
   },
   "browser_action": {
@@ -28,7 +30,10 @@
       "id": "fox-bridge@local.bridge",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
-        "required": ["websiteContent", "browsingActivity"]
+        "required": [
+          "websiteContent",
+          "browsingActivity"
+        ]
       }
     },
     "gecko_android": {
