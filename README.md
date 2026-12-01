@@ -158,7 +158,7 @@ There is no build step, no minified code and no dependencies. The files in this 
 
 - Clicks and key presses are sent as script events, because Firefox gives extensions no way to produce real input. Most sites accept them. Sites that insist on real input may ignore them, and they cannot open file pickers or trigger browser shortcuts.
 - Menus that open only through CSS `:hover` will not open.
-- Content inside embedded frames (iframes) is not read.
+- Embedded frames (iframes) are read and operated: their content is listed after the page, and their refs look like `f3:12`. Clicking by x,y coordinates only works in the top page, and `evaluate` runs in the top page only.
 - Firefox blocks extensions on its own pages and on addons.mozilla.org.
 - No console or network log reading.
 

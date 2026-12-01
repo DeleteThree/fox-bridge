@@ -188,14 +188,19 @@
         }
       }
       if (tag === 'svg' || tag === 'select' || tag === 'textarea') return;
-      if (tag === 'iframe') { emit(`(embedded frame: ${cut(el.getAttribute('src') || '', 100)}, contents not included)`); return; }
+      if (tag === 'iframe') { emit(`(embedded frame: ${cut(el.getAttribute('src') || '', 100)}; its contents are listed after the page when readable)`); return; }
 
       const shadow = el.openOrClosedShadowRoot || el.shadowRoot;
       if (shadow) for (const c of shadow.childNodes) walk(c, within);
       for (const c of el.childNodes) walk(c, within);
     }
 
+    // An embedded frame that is tiny (tracking pixels, hidden frames) is left out.
+    if (msg.sub && (window.innerWidth < 20 || window.innerHeight < 20)) return '';
+
     walk(document.body || document.documentElement, false);
+
+    if (msg.sub && out.length === 0) return '';
 
     const se = document.scrollingElement || document.documentElement;
     const head = [
@@ -210,6 +215,7 @@
   }
 
   function text(msg) {
+    if (msg.sub && (window.innerWidth < 20 || window.innerHeight < 20)) return '';
     const max = Math.max(1000, Math.min(Number(msg.maxChars) || 30000, 500000));
     let root = document.body;
     for (const sel of ['article', 'main', '[role="main"]']) {
@@ -219,6 +225,7 @@
     let t = ((root && root.innerText) || '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
     const total = t.length;
     if (t.length > max) t = t.slice(0, max) + `\n... (cut at ${max} of ${total} characters)`;
+    if (msg.sub && !t) return '';
     return `Page: ${document.title}\nURL: ${location.href}\n\n${t || '(no text)'}`;
   }
 

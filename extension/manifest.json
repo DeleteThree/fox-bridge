@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Fox Bridge for Claude Code",
   "short_name": "Fox Bridge",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "homepage_url": "https://github.com/DeleteThree/fox-bridge",
   "description": "Unofficial. Lets Claude Code on this computer read and operate the Firefox tabs you choose to share, through a local bridge.",
   "icons": {
@@ -11,6 +11,7 @@
   },
   "permissions": [
     "tabs",
+    "webNavigation",
     "storage",
     "<all_urls>"
   ],

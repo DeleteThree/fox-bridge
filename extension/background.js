@@ -99,25 +99,66 @@ async function waitForLoad(id, timeoutMs) {
 function where(tab) { return `${tab.url} - "${tab.title || ''}"`; }
 
 // Runs an action in the page through the content script, injecting it on first use.
+// Refs from embedded frames look like "f3:12" (frame 3, element 12); top-frame refs stay plain numbers.
+function splitRef(ref) {
+  if (ref == null) return { frameId: 0, ref };
+  const m = /^\s*\[?f(\d+):(\d+)\]?\s*$/i.exec(String(ref));
+  return m ? { frameId: Number(m[1]), ref: m[2] } : { frameId: 0, ref };
+}
+
+// Frame ids of the readable embedded frames in a tab (the top frame, id 0, is not included).
+async function childFrames(tabId) {
+  try {
+    const all = await browser.webNavigation.getAllFrames({ tabId });
+    return (all || [])
+      .filter((f) => f.frameId !== 0 && !f.errorOccurred && /^(https?:|about:blank|about:srcdoc)/.test(f.url))
+      .slice(0, 12)
+      .map((f) => f.frameId);
+  } catch (_) { return []; }
+}
+
+async function inject(tab) {
+  const opts = { file: '/content.js', runAt: 'document_end' };
+  try {
+    await browser.tabs.executeScript(tab.id, Object.assign({ allFrames: true, matchAboutBlank: true }, opts));
+  } catch (_) {
+    // A frame that cannot be injected can fail the whole call; fall back to the top frame alone.
+    try { await browser.tabs.executeScript(tab.id, opts); }
+    catch (e) {
+      fail(`This page cannot be read or operated (${tab.url}). Firefox blocks extensions on its own pages and on addons.mozilla.org.`);
+    }
+  }
+}
+
 async function inPage(id, action, args) {
   const tab = await requireTab(id);
-  try {
-    await browser.tabs.executeScript(tab.id, { file: '/content.js', runAt: 'document_end' });
-  } catch (e) {
-    fail(`This page cannot be read or operated (${tab.url}). Firefox blocks extensions on its own pages and on addons.mozilla.org.`);
-  }
+  await inject(tab);
   // A click or key press can navigate the page away before its reply gets back.
   const mayLeave = action === 'click' || action === 'key' || action === 'type';
+  const target = splitRef(args.ref);
+  const send = (frameId, a) => browser.tabs.sendMessage(tab.id, Object.assign({ foxBridge: true, action }, a), { frameId });
   let reply;
   try {
-    reply = await browser.tabs.sendMessage(tab.id, Object.assign({ foxBridge: true, action }, args), { frameId: 0 });
+    reply = await send(target.frameId, Object.assign({}, args, { ref: target.ref }));
   } catch (e) {
     if (!mayLeave) throw e;
   }
   if (!reply && mayLeave) return 'Done; the page moved on before it could confirm.';
   if (!reply) fail('The page did not respond. It may have navigated; try again.');
   if (reply.error) fail(reply.error);
-  return reply.value;
+  let value = reply.value;
+  // Reading also covers the embedded frames, appended after the top page.
+  if (action === 'read' || action === 'text') {
+    for (const fid of await childFrames(tab.id)) {
+      try {
+        const r = await send(fid, Object.assign({}, args, { sub: true }));
+        if (!r || r.error || !r.value) continue;
+        const body = action === 'read' ? r.value.replace(/^\[(\d+)\]/gm, `[f${fid}:$1]`) : r.value;
+        value += `\n\n--- Embedded frame f${fid} ---\n${body}`;
+      } catch (_) { /* frame gone or not ready: skip it */ }
+    }
+  }
+  return value;
 }
 
 // After an action that may start a navigation, give the page a moment and wait for it.
