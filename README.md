@@ -131,6 +131,7 @@ The popup tells you when the two versions do not match.
 
 - Only tabs Claude opened itself, and tabs you share with the **Share this tab with Claude** button. Shared tabs show an **ON** badge. Other tabs are never listed or read.
 - Only `http` and `https` pages.
+- Claude can resize the window of a shared tab (moving the tab to its own window if there are other tabs) and change its zoom, which Firefox applies to every tab of that site.
 - The **Pause** switch in the popup refuses every request until you turn it off.
 
 Shared tabs use your real logins. Treat sharing a tab like handing someone your keyboard, and remember that a web page can contain text written to mislead an AI. See [SECURITY.md](SECURITY.md).
@@ -152,7 +153,12 @@ There is no build step, no minified code and no dependencies. The files in this 
 
 ## Tools Claude gets
 
-`tabs_list`, `tab_open`, `tab_close`, `navigate`, `read_page`, `get_page_text`, `screenshot`, `click`, `type`, `press_key`, `select_option`, `scroll`, `hover`, `evaluate`.
+`tabs_list`, `tab_open`, `tab_close`, `navigate`, `read_page`, `get_page_text`, `screenshot`, `click`, `type`, `press_key`, `select_option`, `scroll`, `hover`, `resize_window`, `set_zoom`, `evaluate`.
+
+To check how a page looks on other screens, ask for something like "show me this page at 1366x768 and at 150% zoom".
+
+- `resize_window` sets the size of the page area, measured at 100% zoom. If the shared tab's window holds other tabs, the tab is moved into its own window first. Firefox will not make a window narrower than about 450-500 px. A page area larger than your screen may work, depending on the operating system. `reset` puts the window back to its earlier size, position and state.
+- `set_zoom` sets the zoom from 30% to 500%. Firefox zoom belongs to the site, so other tabs of that site change too and the setting is remembered until it is reset. Extensions cannot control text-only zoom.
 
 ## Limits
 
