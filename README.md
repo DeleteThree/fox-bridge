@@ -134,6 +134,8 @@ The popup tells you when the two versions do not match.
 - Claude can resize the window of a shared tab (moving the tab to its own window if there are other tabs) and change its zoom, which Firefox applies to every tab of that site.
 - The **Pause** switch in the popup refuses every request until you turn it off.
 
+While Claude is active in a tab, the page gets a border and a "Claude is working in this tab" bar, and your clicks, typing and scrolling in it are blocked. It unlocks about 30 seconds after the last command. **Take over** in the bar unlocks it at once and refuses Claude in that tab until you press **Give back to Claude**, or stop sharing the tab and share it again. A tab opened from a taken-over tab starts out taken over too. **Pause** and **Stop sharing** also unlock at once.
+
 Shared tabs use your real logins. Treat sharing a tab like handing someone your keyboard, and remember that a web page can contain text written to mislead an AI. See [SECURITY.md](SECURITY.md).
 
 ## Inspecting the code
@@ -167,6 +169,8 @@ To check how a page looks on other screens, ask for something like "show me this
 - Embedded frames (iframes) are read and operated: their content is listed after the page, and their refs look like `f3:12`. Clicking by x,y coordinates only works in the top page, and `evaluate` runs in the top page only.
 - Firefox blocks extensions on its own pages and on addons.mozilla.org.
 - No console or network log reading.
+- The lock on a tab Claude is working in covers the page only, not Firefox's toolbar or tabs. Clicks made while a page is loading can get through, and pages that extensions cannot script and `alert`/`confirm` boxes are not locked. Behind a page's own modal dialog or fullscreen element the bar may not be clickable (use **Pause**). Input methods (IME) and some page-level shortcut handlers may still receive keys. `evaluate` can see the lock element.
+- Commands run one at a time, and each is given up on after 60 seconds, or less if it had to wait in line. This includes an `evaluate` whose promise never settles; the script itself may go on running in the page.
 
 ## Building your own signed copy
 

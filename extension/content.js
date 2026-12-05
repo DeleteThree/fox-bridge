@@ -34,7 +34,7 @@
 
   // --- describing elements -------------------------------------------------
 
-  const SKIP = new Set(['script', 'style', 'noscript', 'template', 'head', 'meta', 'link', 'title']);
+  const SKIP = new Set(['script', 'style', 'noscript', 'template', 'head', 'meta', 'link', 'title', 'fox-bridge-lock']);
   const ROLES = new Set(['button', 'link', 'checkbox', 'radio', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio',
     'option', 'switch', 'textbox', 'combobox', 'searchbox', 'slider', 'spinbutton', 'treeitem']);
   const TEXT_TYPES = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'number']);
@@ -267,6 +267,11 @@
     if (double) mouse(el, 'dblclick', x, y, { detail: 2 });
   }
 
+  // What the page has at a point. The tab lock lies over everything and must not be what is hit.
+  function pointAt(x, y) {
+    return document.elementsFromPoint(x, y).find((el) => el.localName !== 'fox-bridge-lock') || null;
+  }
+
   function click(msg) {
     let el, x, y;
     if (msg.ref != null) {
@@ -274,7 +279,7 @@
       ({ x, y } = centerOf(el));
     } else {
       x = Number(msg.x); y = Number(msg.y);
-      el = document.elementFromPoint(x, y);
+      el = pointAt(x, y);
       if (!el) throw new Error(`Nothing at ${x},${y}. The viewport is ${window.innerWidth}x${window.innerHeight}.`);
     }
     if (el.disabled) throw new Error(`${describe(el)} is disabled.`);
@@ -499,7 +504,7 @@
     if (msg.ref != null) box = scrollable(elFor(msg.ref), axis);
     else if (axis === 'y' && page.scrollHeight - window.innerHeight <= 4) {
       // The document itself does not scroll (app-style layout): use the pane in the middle of the screen.
-      box = scrollable(document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2), axis);
+      box = scrollable(pointAt(window.innerWidth / 2, window.innerHeight / 2), axis);
     }
     const target = box || page;
     const view = axis === 'x' ? (box ? box.clientWidth : window.innerWidth) : (box ? box.clientHeight : window.innerHeight);
@@ -522,7 +527,9 @@
 
   browser.runtime.onMessage.addListener((msg) => {
     if (!msg || msg.foxBridge !== true || !actions[msg.action]) return undefined;
+    window.__foxBridgeActing = true; // the tab lock lets Claude's own events through
     try { return Promise.resolve({ value: actions[msg.action](msg) }); }
     catch (e) { return Promise.resolve({ error: String((e && e.message) || e) }); }
+    finally { window.__foxBridgeActing = false; }
   });
 })();
