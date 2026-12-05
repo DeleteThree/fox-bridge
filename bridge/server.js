@@ -17,7 +17,7 @@ const path = require('path');
 const crypto = require('crypto');
 const readline = require('readline');
 
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 const APP = 'fox-bridge';
 const DEFAULT_PORT = 38917;
 const POLL_HOLD_MS = 25000;        // how long a poll from the extension is held open

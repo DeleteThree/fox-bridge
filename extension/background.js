@@ -18,7 +18,12 @@ const state = {
   bridgeVersion: '',
   controlled: new Set(), // tab ids Claude may act in
   resized: new Map(),    // window id -> its state and geometry from before resize_window
+  locks: new Map(),      // tab id -> timer that lifts the lock; present means locked
+  taken: new Set(),      // tab ids the user took over; Claude is refused there
+  shooting: null,        // tab id being captured, so that its lock is hidden
 };
+
+const IDLE_UNLOCK_MS = 30000; // the lock lifts this long after the last command finishes
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -37,7 +42,10 @@ browser.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if (changes.token) state.token = String(changes.token.newValue || '').trim();
   if (changes.port) state.port = Number(changes.port.newValue) || DEFAULT_PORT;
-  if (changes.paused) state.paused = !!changes.paused.newValue;
+  if (changes.paused) {
+    state.paused = !!changes.paused.newValue;
+    if (state.paused) for (const id of [...state.locks.keys()]) releaseLock(id);
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -51,17 +59,106 @@ function paintBadge(id) {
 }
 
 function share(id) { state.controlled.add(id); paintBadge(id); }
-function unshare(id) { state.controlled.delete(id); paintBadge(id); }
+function unshare(id) {
+  state.controlled.delete(id);
+  state.taken.delete(id);
+  paintBadge(id);
+  releaseLock(id); // also removes a "You have control" bar
+}
 
 browser.tabs.onCreated.addListener((tab) => {
   // A tab opened from a shared tab (link with target=_blank, window.open) is shared too.
-  if (tab.openerTabId !== undefined && state.controlled.has(tab.openerTabId)) share(tab.id);
+  if (tab.openerTabId === undefined || !state.controlled.has(tab.openerTabId)) return;
+  share(tab.id);
+  // The user's own doing stays the user's: Claude gets it only when they give it back.
+  if (state.taken.has(tab.openerTabId)) { state.taken.add(tab.id); resyncLock(tab.id); }
 });
-browser.tabs.onRemoved.addListener((id) => { state.controlled.delete(id); });
+browser.tabs.onRemoved.addListener((id) => {
+  state.controlled.delete(id);
+  clearTimeout(state.locks.get(id));
+  state.locks.delete(id);
+  state.taken.delete(id);
+});
 browser.windows.onRemoved.addListener((id) => { state.resized.delete(id); });
 browser.tabs.onUpdated.addListener((id, change) => {
   if (change.status && state.controlled.has(id)) paintBadge(id); // Firefox clears per-tab badges on navigation
+  if (change.status === 'complete') resyncLock(id);
 });
+// A new document, in any frame, starts without the lock.
+browser.webNavigation.onDOMContentLoaded.addListener((details) => resyncLock(details.tabId));
+
+// ---------------------------------------------------------------------------
+// Tab lock: keeps the user's input out of a tab while Claude is working in it
+// ---------------------------------------------------------------------------
+
+// A lock problem (restricted, hung or still-loading page) must never fail or stall a command.
+function bounded(promise, ms = 1000) {
+  let timer;
+  const limit = new Promise((resolve) => { timer = setTimeout(resolve, ms); });
+  return Promise.race([promise, limit]).catch(() => {}).finally(() => clearTimeout(timer));
+}
+
+// Brings the page up to date with the current lock state of its tab.
+async function syncLock(tabId) {
+  if (state.locks.has(tabId) || state.taken.has(tabId)) {
+    const opts = { file: '/lock.js', runAt: 'document_end' };
+    try {
+      await browser.tabs.executeScript(tabId, Object.assign({ allFrames: true, matchAboutBlank: true }, opts));
+    } catch (_) {
+      try { await browser.tabs.executeScript(tabId, opts); } catch (_) { /* page cannot be scripted */ }
+    }
+  }
+  // Read only now, so that a release during the injection is not undone.
+  const mode = state.taken.has(tabId) ? 'taken' : state.locks.has(tabId) ? 'lock' : 'off';
+  try { await browser.tabs.sendMessage(tabId, { foxBridgeLock: true, mode, hidden: state.shooting === tabId }); }
+  catch (_) { /* no lock script there, or the tab is gone */ }
+}
+
+function resyncLock(tabId) {
+  if (state.locks.has(tabId) || state.taken.has(tabId)) syncLock(tabId);
+}
+
+function lockTab(tabId) {
+  // An abandoned command that gets this far late must not lock a tab the user has since reclaimed.
+  if (state.paused || !state.controlled.has(tabId) || state.taken.has(tabId)) return Promise.resolve();
+  clearTimeout(state.locks.get(tabId));
+  // Backstop: no path, not even a command that never ends, may leave a lock on for good.
+  state.locks.set(tabId, setTimeout(() => releaseLock(tabId), RUN_LIMIT_MS + IDLE_UNLOCK_MS));
+  return bounded(syncLock(tabId));
+}
+
+function lockIdle(tabId) {
+  if (!state.locks.has(tabId)) return;
+  clearTimeout(state.locks.get(tabId));
+  state.locks.set(tabId, setTimeout(() => releaseLock(tabId), IDLE_UNLOCK_MS));
+  syncLock(tabId); // renews the page's own expiry
+}
+
+function releaseLock(tabId) {
+  clearTimeout(state.locks.get(tabId));
+  state.locks.delete(tabId);
+  return syncLock(tabId);
+}
+
+// The Take over and Give back buttons of the in-page bar. They act on their own tab only.
+function lockButton(button, sender) {
+  if (!sender.tab || sender.frameId !== 0 || !state.controlled.has(sender.tab.id)) return;
+  const id = sender.tab.id;
+  if (button === 'takeover') {
+    state.taken.add(id);
+    releaseLock(id);
+  } else if (button === 'giveback') {
+    state.taken.delete(id);
+    syncLock(id);
+  }
+}
+
+const TAKEN_NOTE = '\n\nNote: the user took over this tab during this command. Further commands on it are refused until they give it back.';
+
+function noteTakeover(tabId, result) {
+  if (state.taken.has(tabId)) result.text += TAKEN_NOTE;
+  return result;
+}
 
 // ---------------------------------------------------------------------------
 // Helpers used by commands
@@ -74,6 +171,9 @@ async function requireTab(rawId) {
   if (!Number.isInteger(id)) fail('tabId is required. Call tabs_list or tab_open first.');
   if (!state.controlled.has(id)) {
     fail(`Tab ${id} is not shared with Claude. Use tabs_list to see shared tabs, tab_open to open one, or ask the user to share a tab from the Fox Bridge popup.`);
+  }
+  if (state.taken.has(id)) {
+    fail(`The user has taken over tab ${id}. Claude cannot read or operate it until they press Give back to Claude in the page, or stop sharing and share it again from the popup. Ask them, and do not work around this.`);
   }
   try { return await browser.tabs.get(id); }
   catch (_) { state.controlled.delete(id); fail(`Tab ${id} has been closed.`); }
@@ -135,6 +235,7 @@ async function inject(tab) {
 async function inPage(id, action, args) {
   const tab = await requireTab(id);
   await inject(tab);
+  await requireTab(tab.id); // the user may have taken over while the script was going in
   // A click or key press can navigate the page away before its reply gets back.
   const mayLeave = action === 'click' || action === 'key' || action === 'type';
   const target = splitRef(args.ref);
@@ -253,7 +354,7 @@ const commands = {
     for (const id of state.controlled) {
       try {
         const t = await browser.tabs.get(id);
-        lines.push(`tabId ${t.id}${t.active ? ' (active)' : ''}: ${where(t)}`);
+        lines.push(`tabId ${t.id}${t.active ? ' (active)' : ''}${state.taken.has(id) ? ' (the user has taken over)' : ''}: ${where(t)}`);
       } catch (_) { state.controlled.delete(id); }
     }
     return { text: lines.length ? lines.join('\n') : 'No tabs are shared yet. Open one with tab_open, or ask the user to share a tab from the Fox Bridge popup.' };
@@ -264,8 +365,13 @@ const commands = {
     const tab = await browser.tabs.create({ url, active: !a.background });
     share(tab.id);
     if (!a.url) return { text: `Opened blank tab. tabId ${tab.id}` };
-    const r = await waitForLoad(tab.id, 30000);
-    return { text: `Opened tabId ${tab.id}: ${where(r.tab)}${r.timedOut ? ' (still loading)' : ''}` };
+    try {
+      await lockTab(tab.id);
+      const r = await waitForLoad(tab.id, 30000);
+      return noteTakeover(tab.id, { text: `Opened tabId ${tab.id}: ${where(r.tab)}${r.timedOut ? ' (still loading)' : ''}` });
+    } finally {
+      lockIdle(tab.id);
+    }
   },
 
   async tab_close(a) {
@@ -304,12 +410,22 @@ const commands = {
     const height = view ? view.height : Math.round(tab.height / zoom);
     const shrink = Math.min(1, MAX_SHOT / Math.max(width, height, 1));
     let dataUrl;
+    const locked = state.locks.has(tab.id);
+    if (locked) { // the border and bar are not part of the page
+      state.shooting = tab.id;
+      await bounded(syncLock(tab.id));
+    }
     try {
       // Firefox multiplies scale by the tab's zoom. Dividing it out makes one image pixel one CSS
       // pixel, which is what click takes, whatever the zoom and the screen's pixel ratio.
       dataUrl = await browser.tabs.captureTab(tab.id, { format: 'jpeg', quality: 70, scale: shrink / zoom });
     } catch (e) {
       fail(`Could not capture this tab: ${e.message}`);
+    } finally {
+      if (locked) {
+        if (state.shooting === tab.id) state.shooting = null;
+        await bounded(syncLock(tab.id));
+      }
     }
     const positions = shrink < 1
       ? `the image is scaled down, so multiply positions in it by ${(1 / shrink).toFixed(3)} to get x,y for click.`
@@ -465,22 +581,63 @@ function headers(extra) {
 async function report(id, ok, payload) {
   const body = JSON.stringify(ok ? { id, ok: true, result: payload } : { id, ok: false, error: payload });
   for (let attempt = 0; attempt < 2; attempt++) {
+    // Reports are sent from the command queue, so a stalled one must not hold it up.
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 5000);
     try {
-      await fetch(bridgeUrl('/result'), { method: 'POST', headers: headers({ 'Content-Type': 'application/json' }), body });
+      await fetch(bridgeUrl('/result'), { method: 'POST', headers: headers({ 'Content-Type': 'application/json' }), body, signal: abort.signal });
       return;
     } catch (_) { await sleep(300); }
+    finally { clearTimeout(timer); }
   }
 }
 
 let chain = Promise.resolve(); // commands run one at a time, in order
 
+// The bridge gives up on a command 75 s after queueing it. Each command is answered before that, and a
+// stuck one (an evaluate whose promise never settles) cannot hold up the commands behind it for good.
+const RUN_LIMIT_MS = 60000;
+const ANSWER_BY_MS = 72000;  // counted from receipt, so it includes the time spent waiting in line
+const WAIT_LIMIT_MS = 70000; // after waiting this long there is too little time left to start
+
+function withLimit(name, ms, job) {
+  let timer;
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(
+      `"${name}" did not finish within ${Math.round(ms / 1000)}s, so Fox Bridge stopped waiting for it. It may still be running or take effect later; check the page before retrying.` +
+      (name === 'evaluate' ? ' Make sure any promise in the code settles, also when something in it throws. Page globals need window.wrappedJSObject.' : '')
+    )), ms);
+  });
+  return Promise.race([job, limit]).finally(() => clearTimeout(timer));
+}
+
 function accept(cmd) {
+  const received = Date.now();
   chain = chain.then(async () => {
     try {
+      if (Date.now() - received > WAIT_LIMIT_MS) fail(`"${cmd.name}" was not run: it waited too long behind other commands.`);
       if (state.paused) fail('The user has paused Fox Bridge in Firefox. Ask them to resume it from the extension popup.');
       const fn = Object.prototype.hasOwnProperty.call(commands, cmd.name) ? commands[cmd.name] : null;
       if (!fn) fail(`Unknown command: ${cmd.name}`);
-      await report(cmd.id, true, await fn(cmd.args || {}));
+      const ms = Math.min(RUN_LIMIT_MS, ANSWER_BY_MS - (Date.now() - received));
+      const tabId = Number(cmd.args && cmd.args.tabId);
+      const locking = cmd.name !== 'tabs_list' && cmd.name !== 'tab_close' &&
+        state.controlled.has(tabId) && !state.taken.has(tabId);
+      let over = false;
+      const job = async () => {
+        if (locking) await lockTab(tabId);
+        if (over) return undefined; // already reported as failed, so do not start now
+        return fn(cmd.args || {});
+      };
+      let result;
+      try {
+        result = await withLimit(cmd.name, ms, job());
+      } finally {
+        over = true;
+        // Before the report, so the idle time counts from the end of the command, not of the report.
+        if (locking) lockIdle(tabId);
+      }
+      await report(cmd.id, true, noteTakeover(tabId, result));
     } catch (e) {
       await report(cmd.id, false, String((e && e.message) || e));
     }
@@ -554,9 +711,17 @@ async function pollLoop() {
 // Popup and setup page
 // ---------------------------------------------------------------------------
 
-browser.runtime.onMessage.addListener(async (msg) => {
-  if (!msg || !msg.popup) return undefined;
-  if (msg.popup === 'share') share(msg.tabId);
+// One listener for both: a second async one would compete for the replies.
+browser.runtime.onMessage.addListener(async (msg, sender) => {
+  if (!msg) return undefined;
+  if (msg.foxBridgeLockButton) return lockButton(msg.foxBridgeLockButton, sender);
+  // Only our own pages: evaluate runs as a content script and could otherwise re-share a taken tab.
+  if (!msg.popup || !String(sender.url || '').startsWith(browser.runtime.getURL(''))) return undefined;
+  if (msg.popup === 'share') {
+    share(msg.tabId);
+    state.taken.delete(msg.tabId); // not in share(): resize_window calls that in mid-command
+    syncLock(msg.tabId);
+  }
   if (msg.popup === 'unshare') unshare(msg.tabId);
   const shared = [];
   for (const id of state.controlled) {
